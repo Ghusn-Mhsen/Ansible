@@ -1,0 +1,129 @@
+- ssh-keygen -t rsa -b 4096 -N "" -f ~/.ssh/id_rsa (generate pub and private key)
+- ssh ansible@ubuntu3 (connect to managed node on default port 22)
+-- ssh root@ubuntu -p 2222 (conect as root to ubuntu on port 2222)
+
+- ssh keygen -H -F ubuntu1 (Searches your ~/.ssh/known_hosts file for a host and 
+                              Hashes the entries in your known_hosts file for privacy)
+- ssh-copy-id ansible@ubuntu1(copy public key from control node to managed node "Passwordless")
+- sudo apt update (update packages befor install any package)
+- sudo apt  install sshpass (install sshpasss)
+- ssh centos3 -l root ls -altrh /home/james (Connect to the host centos3 as user root and list the contents of /home/james in detailed, human-readable, time-sorted format.)
+- ps -ef | grep ssh (show proccess with full details , This command is useful for checking if SSH services are running, viewing active SSH sessions, or troubleshooting connection issues.)
+
+-----------------------------------------------------
+(copy public key to multibale node using sshpass)
+
+for user in ansible root
+do
+  for os in ubuntu centos
+  do
+    for instance in 1 2 3
+    do
+      sshpass -f password.txt ssh-copy-id -o StrictHostKeyChecking=no ${user}@${os}${instance}
+    done
+  done
+done
+
+- You create a file called password.txt containing the password of the target user:
+-  -o StrictHostKeyChecking=no (Tells SSH to skip host key verification, so it doesn’t ask you yes/no for new hosts)
+---------------------------------------------------
+- ansible -i,ubuntu1,ubuntu2,ubuntu3,centos1,centos2,centos3 all -m ping
+
+check ping in all node 
+-i : inventory 
+all : all hosted 
+- -m : module pingS
+
+------------------------------------------------
+ -  Type of Ansible Configration File : 
+
+ 4- su - (change to root user)
+ - mkdir /etc/ansible
+ - touch /etc/ansible/ansible.cfg (configration for root or all ansible system)
+ - ansible --version ( config file = /etc/ansible/ansible.cfg )
+
+ 3- touch .ansible.cfg (config file = /home/ansible/.ansible.cfg  a hidden configrations file in home directory)
+
+ 2- mkdir testconfig
+  -  touch ansible.cfg (Ansible Configration file for spesific Directory)(config file = /home/ansible/testconfig/ansible.cfg)
+  
+
+ 1- touch myansible_config.cfg
+  - export ANSIBLE_CONFIG=/home/ansible/myansible_config.cfg
+------------------------------------------------------------
+
+1.1 : Ansible Inventory :
+
+- ansible all -m ping (ping all inventory)
+- ansible "*" -m ping (ping all inventory)
+- ansible all -m ping -o (ping all inventory with output in one line)
+- ansible centos -m ping (ping centos inventory)
+- ansible centos --list-hosts (list all host in centos Group)
+- ansible all --list-hosts (list all host in centos Group)
+- ansible ~.*3 --list-hosts (list all host in Group end with 3 ~=pegex,.=anycharachter *= any number 3=end with 3)
+-ansible all -m command -a "id" -o (get id of user in managed node "root" or other user)
+
+
+- centos1 ansible_user=root (connect as a root in managed node "no sudo needed")
+- ubuntu1 ansible_become=true ansible_become_pass=password (use sudo to run command with password "password")
+- ansible ubuntu -a "apt update" (run command with sudo automaticlly )
+- i can spesify the port for spesific node in hosts file (7,8)
+- ubuntu-c ansible_connection=local (add this line to controle node in hosts file run command without ssh connect just  localy (8))
+- inventory Range (9)
+- 14 Yaml File for Hosts
+- python3 -c 'import yaml, json, sys; json.dump(yaml.safe_load(open("inventory.yml")), sys.stdout, indent=2)' > inventory.json (python command to generate json file from yaml 15  )
+
+- ansible all -i hosts.yaml --list-hosts
+- ansible all -i hosts.json --list-hosts
+- ansible all -i hosts --list-hosts
+- ansible linux -m ping -e 'ansible_port=22' -o (extra vars "override")
+
+--------------------------------------
+1.2 Ansible Module :
+
+ - ansible all -m setup | more (geatheraing Fact from inventory or spesific node  )
+ - ansible all -m file -a 'path=/tmp/test state=touch' (create file in alle managed node )
+ - ansible all -m file -a 'path=/tmp/test state=file mode=600' (change file permision using file mode )
+ - ls -altrh /tmp/test (get change in spesific file with time stamp)
+ -(red:Faild, yellow : Changed, Green : No Changes)
+ - ansible all -m copy -a "src=/home/ansible/config.cfg dest=/etc/myapp/config.cfg owner=ansible group=ansible mode=0644" (copy file to another managed nodes (from local control to remote nofds) )
+ 
+ - ansible all -m copy -a "src=/tmp/file1.txt dest=/tmp/file2.txt remote_src=yes owner=ansible group=ansible mode=0644" (Use remote_src=yes only when the source file is already on the remote host.)
+(copy file1 from remote node to another remote nodes )
+
+ - ansible all -a 'hostname' -o (default command module "show node in ansible") 
+ - ansible all -a 'touch path creates=path'(command module that  create file "debricated")
+ - ansible all -a 'rm path removes=path'(command module that remove file "debricated")
+ - ansible all -m fetch -a "src=/var/log/syslog dest=/home/ansible/logs/ flat=yes" (The fetch module in Ansible is the opposite of copy: it retrieves files from remote nodes to the control node.)
+ - ansible-doc file (get all informations about spesific Module )
+ - ansible all -m setup -a "filter=ansible_distribution*" (geather facts from host, it usefull with conditions)
+ - package module (install, remove, or upgrade packages without worrying about which OS you are on.) 
+ - service module (is used to manage system services (daemons) like Nginx, MySQL, etc.)
+ - uri module (Used to interact with HTTP/HTTPS endpoints,Useful for API calls, health checks, or triggering webhooks.)
+
+-------------------------------------------
+ --------------------Playbook------------------
+
+- ansible-playbook playbook.yml (command to run the playbook file )
+- ansible-playbook playbook.yml -l ubuntu-c (command to run the playbook file for spesific host )
+- we can pass vars to platboo file using command using parameter -e 'variable name="value"'
+- ansible all -i centos2, -m setup | more (get informations about spesifc host " ansible_distribution == "CentOS"" important with conditions "when")
+-  debug:
+        msg: "{{ hostvars[ansible_hostname].ansible_port }}" (get port of the  host , it is appers just when we changed the port for the host , otherways we use defalut )
+
+
+
+--------------------------------------------------------------
+
+
+ ------------------Fact ----------------------
+
+- setup module
+- we can Create custom fact (spesific location with file end fact)
+- sudo mkdir -p /etc/ansible/facts.d
+- sudo nano /etc/ansible/facts.d/app.fact
+--------------------------------------------------------
+
+
+---------------- Roles --------------------------------
+ - ansible-galaxy init project (create files structure "Role")
